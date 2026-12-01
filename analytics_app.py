@@ -32,7 +32,6 @@ def main():
     ORDER BY last_name ASC;
     """
     run_analysis_query("Global Customer Directory", customer_list_query)
-    
     high_value_query = """
     SELECT order_id, product_id, unit_price
     FROM order_items
@@ -40,11 +39,26 @@ def main():
     ORDER BY unit_price DESC;
     """
     run_analysis_query("High-Value Line Items", high_value_query)
-    # Query 2A: Two-Table Join (orders + customers)
-    
-    # Query 2B: Master Invoice Totals (3-Table Join with SUM, GROUP BY, and HAVING > 500)
-    
-    # Query 3: Warehouse Distribution Metrics (COUNT orders per warehouse with GROUP BY)
+    two_table_join = """
+    SELECT order_id, first_name, last_name, order_date
+    FROM customers INNER JOIN orders ON customers.customer_id = orders.customer_id;
+    """
+    run_analysis_query("Customer Orders", two_table_join)
+    master_invoice_query = """
+    SELECT orders.order_id, first_name, last_name, order_date, 
+    SUM(order_items.quantity * order_items.unit_price) AS total_amount
+    FROM customers INNER JOIN orders ON customers.customer_id = orders.customer_id 
+    INNER JOIN order_items ON orders.order_id = order_items.order_id
+    GROUP BY orders.order_id
+    HAVING total_amount > 500;
+    """
+    run_analysis_query("Invoice Query", master_invoice_query)
+    warehouse_distribution_query = """
+    SELECT warehouse_name, COUNT(orders.order_id) AS total_orders
+    FROM warehouses INNER JOIN orders ON warehouses.warehouse_id = orders.warehouse_id
+    GROUP BY warehouses.warehouse_id;
+    """
+    run_analysis_query("Warehouse Distribution Query", warehouse_distribution_query)
     # --- YOUR ANALYSIS TASKS GO ABOVE ---
 
 if __name__ == "__main__":
