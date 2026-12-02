@@ -55,7 +55,7 @@ def migrate_data():
             cursor.execute("""
                 INSERT OR IGNORE INTO customers (first_name, last_name, email, phone)
                 VALUES (?, ?, ?, ?);
-            """, (row['CustomerName'], row['CustomerEmail'], row['CustomerPhone']))
+            """, (row['first_name'], row['last_name'], row['CustomerEmail'], row['CustomerPhone']))
         # 3. Products (Parent Table)
         # Hint: Loop over raw_df['ItemsOrdered'], split on '; ', call parse_line_item(item),
         # and INSERT OR IGNORE INTO products (name, price)
@@ -79,8 +79,15 @@ def migrate_data():
         for _, row in Products.iterrows():
             items = row['ItemsOrdered'].split(';',1)
             cursor.execute("""
-                SELECT customer_id FROM customers
-                INSERT OR IGNORE INTO orders (order_id, order_date, customer_id, warehouse_id, payment_method)
+                SELECT customer_id FROM customers WHERE email = ?;""",
+                (row['CustomerEmail'],))
+            customer_id = cursor.fetchone()[0]
+            cursor.execute("""
+                SELECT warehouse_id FROM warehouses WHERE warehouse_name = ?;""",
+                (row['warehouse_name'],))
+            warehouse_id = cursor.fetchone()[0]
+            cursor.execute("""
+                INSERT OR IGNORE INTO orders (order_id, order_date, payment_method, customer_id, warehouse_id)
                 VALUES (?, ?);
             """, (parse_line_item()))
         # --- YOUR MIGRATION TASKS ARE ABOVE ---
