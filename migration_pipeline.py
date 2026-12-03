@@ -49,24 +49,26 @@ def migrate_data():
         # Use columns: 'CustomerName', 'CustomerEmail', 'CustomerPhone'
         # Hint: Split CustomerName into first_name and last_name using .split(' ', 1)
         print("Processing Customers...")
-        Customers = raw_df[['CustomerName','CustomerEmail', 'CustomerPhone']].dropna().drop_duplicates()
-        first_name, last_name = row['CustomerName'].split(' ',1)
-        for _, row in Customers.iterrows():
+        customers = raw_df[['CustomerName','CustomerEmail', 'CustomerPhone']].dropna().drop_duplicates()
+        for _, row in customers.iterrows():
+            first_name, last_name = row['CustomerName'].split(' ',1)
             cursor.execute("""
                 INSERT OR IGNORE INTO customers (first_name, last_name, email, phone)
                 VALUES (?, ?, ?, ?);
-            """, (row['first_name'], row['last_name'], row['CustomerEmail'], row['CustomerPhone']))
+            """, (first_name, last_name, row['CustomerEmail'], row['CustomerPhone']))
         # 3. Products (Parent Table)
         # Hint: Loop over raw_df['ItemsOrdered'], split on '; ', call parse_line_item(item),
         # and INSERT OR IGNORE INTO products (name, price)
         print("Processing Products...")
-        Products = raw_df[['ItemsOrdered']].dropna().drop_duplicates()
-        for _, row in Products.iterrows():
-            items = row['ItemsOrdered'].split(';',1)
-            cursor.execute("""
-                INSERT OR IGNORE INTO products (name, price)
-                VALUES (?, ?);
-            """, (parse_line_item()))
+        products = raw_df[['ItemsOrdered']].dropna().drop_duplicates()
+        for _, row in products.iterrows():
+            items = row['ItemsOrdered'].split(';')
+            for item in items:
+                name, quantity, price = parse_line_item(item)
+                cursor.execute("""
+                    INSERT OR IGNORE INTO products (name, price)
+                    VALUES (?, ?);
+                """, (name, price))
         # 4 & 5. Orders and Order_Items (Child Tables)
         # Hint: For each row in raw_df:
         #   a) Look up customer_id from customers WHERE email = ?
@@ -75,21 +77,24 @@ def migrate_data():
         #   d) Split row['ItemsOrdered'] on '; ', parse each item, look up product_id from products WHERE name = ?,
         #      and INSERT INTO order_items (order_id, product_id, quantity, unit_price)
         print("Processing Orders and Line Items...")
-        Orders = raw_df[['ItemsOrdered']].dropna().drop_duplicates()
-        for _, row in Products.iterrows():
-            items = row['ItemsOrdered'].split(';',1)
+        for _, row in raw_df.iterrows():
             cursor.execute("""
                 SELECT customer_id FROM customers WHERE email = ?;""",
                 (row['CustomerEmail'],))
             customer_id = cursor.fetchone()[0]
             cursor.execute("""
                 SELECT warehouse_id FROM warehouses WHERE warehouse_name = ?;""",
-                (row['warehouse_name'],))
+                (row['ShipWarehouse'],))
             warehouse_id = cursor.fetchone()[0]
+        Orders = raw_df[['ItemsOrdered']].dropna().drop_duplicates()
+        items = row['ItemsOrdered'].split(';')
+        for item in items:
+            order_id, quantity, price = parse_line_item(item)
+            print(item)
             cursor.execute("""
-                INSERT OR IGNORE INTO orders (order_id, order_date, payment_method, customer_id, warehouse_id)
-                VALUES (?, ?);
-            """, (parse_line_item()))
+                INSERT OR IGNORE INTO orders (order_id, order_date, customer_id, warehouse_id, payment_method)
+                VALUES (?, ?, ?, ?, ?);
+            """, (row['OrderID'], row['OrderDate'], customer_id, warehouse_id, row['PaymentMethod']))
         # --- YOUR MIGRATION TASKS ARE ABOVE ---
         # Commit all changes to the database file safely (ACID Atomicity & Durability)
         conn.commit()
