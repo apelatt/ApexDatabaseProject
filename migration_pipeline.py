@@ -46,8 +46,6 @@ def migrate_data():
             """, (row['ShipWarehouse'], row['WarehouseLocation']))
         # --- YOUR MIGRATION TASKS ARE BELOW ---
         # 2. Customers (Parent Table)
-        # Use columns: 'CustomerName', 'CustomerEmail', 'CustomerPhone'
-        # Hint: Split CustomerName into first_name and last_name using .split(' ', 1)
         print("Processing Customers...")
         customers = raw_df[['CustomerName','CustomerEmail', 'CustomerPhone']].dropna().drop_duplicates()
         for _, row in customers.iterrows():
@@ -57,8 +55,6 @@ def migrate_data():
                 VALUES (?, ?, ?, ?);
             """, (first_name, last_name, row['CustomerEmail'], row['CustomerPhone']))
         # 3. Products (Parent Table)
-        # Hint: Loop over raw_df['ItemsOrdered'], split on '; ', call parse_line_item(item),
-        # and INSERT OR IGNORE INTO products (name, price)
         print("Processing Products...")
         products = raw_df[['ItemsOrdered']].dropna().drop_duplicates()
         for _, row in products.iterrows():
@@ -70,12 +66,6 @@ def migrate_data():
                     VALUES (?, ?);
                 """, (name, price))
         # 4 & 5. Orders and Order_Items (Child Tables)
-        # Hint: For each row in raw_df:
-        #   a) Look up customer_id from customers WHERE email = ?
-        #   b) Look up warehouse_id from warehouses WHERE warehouse_name = ?
-        #   c) INSERT OR IGNORE INTO orders (order_id, order_date, customer_id, warehouse_id, payment_method)
-        #   d) Split row['ItemsOrdered'] on '; ', parse each item, look up product_id from products WHERE name = ?,
-        #      and INSERT INTO order_items (order_id, product_id, quantity, unit_price)
         print("Processing Orders and Line Items...")
         for _, row in raw_df.iterrows():
             cursor.execute("""
@@ -90,7 +80,6 @@ def migrate_data():
         items = row['ItemsOrdered'].split(';')
         for item in items:
             order_id, quantity, price = parse_line_item(item)
-            print(item)
             cursor.execute("""
                 INSERT OR IGNORE INTO orders (order_id, order_date, customer_id, warehouse_id, payment_method)
                 VALUES (?, ?, ?, ?, ?);
